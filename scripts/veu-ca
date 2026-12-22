@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Read UTF-8 Catalan text from stdin. Write only Ogg/Opus audio to stdout.
+set -euo pipefail
+bin="$HOME/.local/bin/veu-ca"
+if [[ ! -x "$bin" || ! -x "$HOME/.local/share/veu-ca/trixie-v1/usr/bin/espeak-ng" ]]; then
+  bash "$(dirname "$0")/setup-veu-ca.sh" </dev/null >&2
+fi
+exec "$bin"

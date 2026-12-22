@@ -1,8 +1,28 @@
 #!/usr/bin/env bash
-# Read UTF-8 Catalan text from stdin. Write only Ogg/Opus audio to stdout.
+# Catalan text on stdin. Ogg/Opus on stdout. Only setup needs network access.
 set -euo pipefail
-bin="$HOME/.local/bin/veu-ca"
-if [[ ! -x "$bin" || ! -x "$HOME/.local/share/veu-ca/trixie-v1/usr/bin/espeak-ng" ]]; then
-  bash "$(dirname "$0")/setup-veu-ca.sh" </dev/null >&2
+umask 077
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/veu-ca/ona-1.9.2"
+mkdir -p "$cache"
+cd "$cache"
+model=ca_ES-upc_ona-medium.onnx
+python="$cache/venv/bin/python"
+if [[ ! -f ready ]]; then
+  (
+    python3 -m venv venv
+    "$python" -m pip install --only-binary=:all: --disable-pip-version-check piper-tts==1.9.2
+    "$python" -m piper_tts.download_voices ca_ES-upc_ona-medium
+    sha256sum -c - <<CHECK
+d210b23fe4752d116136c34c47fe4777ddb78d79dd5076a50a483034d5df0e1d  $model
+b3c310d1a0dacf092ffdf3f2fd7b797ce18d33ebe70e34cf9033a91c9053741d  $model.json
+CHECK
+    touch ready
+  ) </dev/null >&2
 fi
-exec "$bin"
+work=$(mktemp -d)
+trap 'rm -f -- "$work/nota.wav" "$work/nota.ogg"; rmdir "$work"' EXIT
+"$python" -m piper_tts -m "$model" --length-scale "${ONA_SPEED_SCALE:-1.00}" \
+  --noise-scale 0.53 --noise-w-scale 0.65 --sentence-silence 0.28 -f "$work/nota.wav"
+ffmpeg -nostdin -loglevel error -i "$work/nota.wav" -af loudnorm=I=-17:TP=-1.5:LRA=9 \
+  -ac 1 -ar 48000 -c:a libopus -b:a 48k "$work/nota.ogg"
+cat "$work/nota.ogg"

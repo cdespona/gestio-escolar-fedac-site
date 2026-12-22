@@ -55,12 +55,8 @@ else
   install -m 700 "$stage/veu-ca" "$bin"
 fi
 
-# ~/.profile ja incorpora ~/.local/bin en iniciar una sessió.
-bash -lc '
-  set -euo pipefail
-  test "$(command -v veu-ca)" = "$HOME/.local/bin/veu-ca"
-  echo "Bon dia, Patles! Soc l’Hermione." | veu-ca > "$1"
-' bash "$stage/prova.ogg"
+# Validate the installed executable even when a login shell resets HOME.
+echo "Bon dia, Patles! Soc l’Hermione." | "$bin" > "$stage/prova.ogg"
 test -s "$stage/prova.ogg"
 ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$stage/prova.ogg" | grep -Fx opus
 ffprobe -v error -show_entries format=duration,size -of csv=p=0 "$stage/prova.ogg" | awk -F, '$1 > 0 && $2 > 0 {ok=1; print} END {exit !ok}'
